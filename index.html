@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#6366f1" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>سكينة — تتبع المزاج والتأمل</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="assets/icon-192.png" />
+  <style>
+    :root {
+      --bg: #f5f7fa; --card: #ffffff; --text: #1f2937; --muted: #6b7280;
+      --primary: #6366f1; --primary-dark: #4f46e5; --border: #e5e7eb;
+      --shadow: 0 4px 20px rgba(0,0,0,0.06); --radius: 16px;
+    }
+    body.dark {
+      --bg: #111827; --card: #1f2937; --text: #f9fafb; --muted: #9ca3af;
+      --border: #374151; --shadow: 0 4px 20px rgba(0,0,0,0.4);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Segoe UI", Tahoma, sans-serif; }
+    body { background: var(--bg); color: var(--text); transition: background 0.3s, color 0.3s; }
+    .app { max-width: 480px; margin: 0 auto; min-height: 100vh; padding-bottom: calc(80px + env(safe-area-inset-bottom, 0)); }
+    .topbar { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; background: var(--card); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 10; }
+    .topbar h1 { font-size: 1.3rem; }
+    .topbar-actions { display: flex; align-items: center; gap: 8px; }
+    .sync-status { font-size: 1.1rem; opacity: 0.6; }
+    .sync-status.online { opacity: 1; }
+    .icon-btn { background: none; border: none; font-size: 1.4rem; cursor: pointer; padding: 6px; border-radius: 8px; color: var(--text); }
+    .icon-btn:hover { background: var(--bg); }
+    .view { display: none; padding: 16px; animation: fadeIn 0.3s ease; }
+    .view.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    .card { background: var(--card); border-radius: var(--radius); padding: 18px; margin-bottom: 14px; box-shadow: var(--shadow); border: 1px solid var(--border); }
+    .card h3 { margin-bottom: 12px; font-size: 1rem; }
+    .muted { color: var(--muted); font-size: 0.85rem; margin-top: 8px; }
+    .greeting h2 { font-size: 1.4rem; margin-bottom: 4px; }
+    .mood-selector { display: flex; justify-content: space-between; gap: 8px; }
+    .mood-emoji { font-size: 2rem; background: var(--bg); border: 2px solid transparent; border-radius: 12px; padding: 10px; cursor: pointer; transition: transform 0.2s, border-color 0.2s; flex: 1; }
+    .mood-emoji:hover { transform: scale(1.1); }
+    .mood-emoji.selected { border-color: var(--primary); background: rgba(99,102,241,0.15); transform: scale(1.12); }
+    .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; gap: 8px; }
+    .stat-value { display: block; font-size: 1.5rem; font-weight: 700; color: var(--primary); }
+    .stat-label { font-size: 0.75rem; color: var(--muted); }
+    .btn { width: 100%; padding: 12px; border-radius: 12px; border: none; font-size: 1rem; cursor: pointer; transition: background 0.2s, transform 0.1s; }
+    .btn.primary { background: var(--primary); color: #fff; font-weight: 600; }
+    .btn.primary:hover { background: var(--primary-dark); }
+    .btn.secondary { background: var(--bg); color: var(--text); border: 1px solid var(--border); font-weight: 600; }
+    .btn.secondary:hover { background: rgba(99,102,241,0.1); border-color: var(--primary); }
+    .btn:active { transform: scale(0.98); }
+    .field { display: block; margin: 14px 0; font-size: 0.9rem; color: var(--muted); }
+    .field input[type="text"], input[type="time"], input[type="number"] { width: 100%; margin-top: 6px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 1rem; font-family: inherit; }
+    .field.checkbox { display: flex; align-items: center; gap: 8px; color: var(--text); }
+    .tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .tag { padding: 6px 14px; border-radius: 20px; border: 1px solid var(--border); background: var(--bg); color: var(--text); cursor: pointer; font-size: 0.85rem; transition: all 0.2s; }
+    .tag.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .calendar { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+    .cal-day { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; border-radius: 8px; font-size: 0.8rem; background: var(--bg); }
+    .cal-day.has-mood { color: #fff; font-weight: 600; }
+    .cal-day.today { outline: 2px solid var(--primary); }
+    .session-list { display: grid; gap: 12px; }
+    .session-card { display: flex; align-items: center; gap: 14px; background: var(--card); padding: 16px; border-radius: var(--radius); box-shadow: var(--shadow); border: 1px solid var(--border); cursor: pointer; transition: transform 0.15s; position: relative; }
+    .session-card:hover { transform: translateY(-2px); }
+    .session-icon { font-size: 2rem; background: rgba(99,102,241,0.15); width: 52px; height: 52px; border-radius: 12px; display: grid; place-items: center; }
+    .session-info h4 { margin-bottom: 4px; font-size: 1rem; }
+    .session-info p { font-size: 0.8rem; color: var(--muted); }
+    .session-duration { margin-right: auto; font-size: 0.8rem; color: var(--primary); font-weight: 600; }
+    .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; max-width: 480px; margin: 0 auto; display: flex; background: var(--card); border-top: 1px solid var(--border); padding: 6px 0; padding-bottom: calc(6px + env(safe-area-inset-bottom, 0)); z-index: 20; }
+    .nav-btn { flex: 1; background: none; border: none; color: var(--muted); font-size: 1.1rem; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0; cursor: pointer; }
+    .nav-btn span { font-size: 0.7rem; }
+    .nav-btn.active { color: var(--primary); }
+    .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.6); display: grid; place-items: center; z-index: 100; backdrop-filter: blur(4px); }
+    .modal.hidden { display: none; }
+    .modal-content.player { background: var(--card); border-radius: 24px; padding: 28px; width: 90%; max-width: 380px; max-height: 90vh; overflow-y: auto; text-align: center; position: relative; }
+    .close { position: absolute; top: 12px; left: 12px; }
+    .breathing-circle { width: 120px; height: 120px; margin: 12px auto; border-radius: 50%; background: radial-gradient(circle, rgba(99,102,241,0.35), rgba(99,102,241,0.1)); box-shadow: 0 0 30px rgba(99,102,241,0.3); transition: transform 4s ease-in-out; }
+    .breathing-circle.inhale { transform: scale(1.35); }
+    .breathing-circle.exhale { transform: scale(0.85); }
+    .timer { font-size: 2rem; font-weight: 700; color: var(--primary); margin: 10px 0; }
+    .phase { color: var(--muted); margin-bottom: 12px; }
+    canvas { width: 100%; }
+    #insightsList { list-style: none; display: grid; gap: 10px; }
+    #insightsList li { background: var(--bg); padding: 12px 14px; border-radius: 12px; font-size: 0.9rem; line-height: 1.5; }
+    .journal-card .journal-prompt { font-size: 0.95rem; line-height: 1.6; background: rgba(99,102,241,0.08); padding: 12px 14px; border-radius: 12px; margin-bottom: 12px; border-right: 3px solid var(--primary); }
+    .journal-card textarea { width: 100%; padding: 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 0.95rem; resize: vertical; margin-bottom: 10px; font-family: inherit; line-height: 1.6; }
+    .export-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    /* Presets */
+    .presets-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .preset-card { background: var(--bg); border: 2px solid var(--border); border-radius: 14px; padding: 12px 8px; text-align: center; cursor: pointer; transition: all 0.2s; }
+    .preset-card:hover { border-color: var(--primary); transform: translateY(-2px); }
+    .preset-card.active { border-color: var(--primary); background: rgba(99,102,241,0.15); }
+    .preset-icon { font-size: 1.8rem; display: block; margin-bottom: 4px; }
+    .preset-name { font-size: 0.85rem; font-weight: 600; }
+
+    /* Frequencies */
+    .freq-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
+    .freq-card { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px; cursor: pointer; transition: all 0.2s; text-align: right; position: relative; }
+    .freq-card:hover { border-color: var(--primary); background: rgba(99,102,241,0.08); }
+    .freq-card.active { border-color: var(--primary); background: rgba(99,102,241,0.18); }
+    .freq-card h4 { font-size: 1rem; color: var(--primary); margin-bottom: 2px; }
+    .freq-card p { font-size: 0.75rem; color: var(--muted); line-height: 1.4; }
+    .freq-card .mood-badge { display: inline-block; background: var(--primary); color: #fff; font-size: 0.65rem; padding: 2px 8px; border-radius: 10px; margin-top: 4px; }
+    .freq-card .fav-btn { position: absolute; top: 6px; left: 6px; background: none; border: none; font-size: 1.1rem; cursor: pointer; opacity: 0.4; transition: all 0.2s; padding: 2px; }
+    .freq-card .fav-btn:hover { opacity: 1; transform: scale(1.2); }
+    .freq-card .fav-btn.active { opacity: 1; filter: drop-shadow(0 0 4px gold); }
+
+    /* Favorites */
+    .favorites-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .fav-item { display: flex; align-items: center; justify-content: space-between; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; cursor: pointer; transition: all 0.2s; }
+    .fav-item:hover { border-color: var(--primary); background: rgba(99,102,241,0.1); }
+    .fav-item .fav-freq { font-weight: 700; color: var(--primary); font-size: 0.9rem; }
+    .fav-item .fav-remove { background: none; border: none; color: var(--muted); font-size: 1rem; cursor: pointer; padding: 2px 6px; }
+    .fav-item .fav-remove:hover { color: #e53935; }
+
+    /* Custom Presets */
+    .custom-presets-list { display: grid; gap: 6px; margin-top: 10px; }
+    .custom-preset-item { display: flex; align-items: center; justify-content: space-between; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 0.85rem; }
+    .custom-preset-item .cp-name { font-weight: 600; color: var(--text); }
+    .custom-preset-item .cp-actions { display: flex; gap: 6px; }
+    .cp-action-btn { background: none; border: none; font-size: 1rem; cursor: pointer; padding: 4px 8px; border-radius: 6px; }
+    .cp-action-btn:hover { background: rgba(99,102,241,0.15); }
+
+    /* Custom Frequency */
+    .custom-freq-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 12px; }
+    .custom-freq-row .btn { width: auto; padding: 10px 18px; font-size: 0.9rem; }
+
+    /* VU Meter */
+    .vu-meter-container { background: var(--bg); border-radius: 10px; padding: 6px; margin: 10px 0; border: 1px solid var(--border); }
+    #vuMeter { width: 100%; height: 80px; display: block; border-radius: 6px; }
+    .vu-style-toggle, .vu-theme-toggle { display: flex; gap: 4px; justify-content: center; margin-top: 6px; flex-wrap: wrap; }
+    .vu-style-btn, .vu-theme-btn { background: var(--bg); border: 1px solid var(--border); color: var(--muted); padding: 3px 8px; border-radius: 8px; font-size: 0.7rem; cursor: pointer; transition: all 0.2s; }
+    .vu-style-btn.active, .vu-theme-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .vu-theme-btn[data-theme="neon"].active { background: #00ff88; color: #000; border-color: #00ff88; }
+    .vu-theme-btn[data-theme="classic"].active { background: #2e7d32; }
+    .vu-theme-btn[data-theme="nature"].active { background: #4caf50; }
+    .vu-theme-btn[data-theme="ocean"].active { background: #00bcd4; color: #000; }
+    .vu-theme-btn[data-theme="sunset"].active { background: #ff9800; color: #000; }
+
+    /* Audio Controls */
+    .audio-controls { background: var(--bg); border-radius: 12px; padding: 12px; margin: 12px 0; display: grid; gap: 8px; }
+    .slider-row { display: grid; grid-template-columns: 1fr 2fr 48px; align-items: center; gap: 10px; font-size: 0.8rem; }
+    .slider-row label { font-size: 0.8rem; color: var(--muted); text-align: right; }
+    .slider-row input[type="range"] { width: 100%; accent-color: var(--primary); cursor: pointer; }
+    .slider-row span { font-size: 0.75rem; color: var(--primary); font-weight: 600; text-align: left; }
+    .player-actions { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 10px; }
+    .player-actions .btn { font-size: 0.9rem; padding: 10px; }
+    .recording { animation: pulseRec 1s infinite; }
+    @keyframes pulseRec { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+    /* Sleep Timer */
+    .sleep-timer { background: var(--bg); border-radius: 12px; padding: 12px; margin: 10px 0; }
+    .sleep-timer label { font-size: 0.85rem; color: var(--muted); display: block; margin-bottom: 8px; text-align: right; }
+    .sleep-timer-buttons { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; }
+    .sleep-btn { background: var(--card); border: 1px solid var(--border); color: var(--text); padding: 6px 12px; border-radius: 8px; font-size: 0.78rem; cursor: pointer; transition: all 0.2s; flex: 1; min-width: 44px; }
+    .sleep-btn:hover { border-color: var(--primary); }
+    .sleep-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    /* Playlist */
+    .playlist-controls { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+    .playlist-controls .btn { font-size: 0.85rem; padding: 10px 6px; }
+    .playlist-queue { display: grid; gap: 6px; max-height: 250px; overflow-y: auto; }
+    .queue-item { display: flex; align-items: center; justify-content: space-between; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 0.85rem; }
+    .queue-item.active { border-color: var(--primary); background: rgba(99,102,241,0.15); font-weight: 600; }
+    .queue-item .qi-icon { font-size: 1.2rem; margin-left: 8px; }
+    .queue-item .qi-controls { display: flex; gap: 4px; }
+    .queue-item .qi-btn { background: none; border: none; font-size: 0.9rem; cursor: pointer; padding: 4px 6px; border-radius: 6px; }
+    .queue-item .qi-btn:hover { background: rgba(99,102,241,0.15); }
+    .playlist-progress { margin-top: 12px; background: var(--bg); border-radius: 12px; padding: 12px; border: 1px solid var(--border); }
+    .progress-bar { width: 100%; height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; margin-bottom: 10px; }
+    .progress-fill { height: 100%; background: linear-gradient(90deg, var(--primary), #8b5cf6); width: 0%; transition: width 0.5s linear; }
+    .playlist-now-playing { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    #nowPlayingTitle { font-size: 0.85rem; font-weight: 600; flex: 1; text-align: right; }
+    .playlist-now-controls { display: flex; gap: 4px; }
+    .playlist-now-controls button { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; cursor: pointer; font-size: 0.9rem; color: var(--text); }
+    .playlist-now-controls button:hover { border-color: var(--primary); }
+    .session-card .add-to-playlist { background: none; border: none; font-size: 1.1rem; cursor: pointer; padding: 4px 8px; border-radius: 6px; color: var(--muted); }
+    .session-card .add-to-playlist:hover { background: rgba(99,102,241,0.15); color: var(--primary); }
+
+    /* Shortcuts */
+    .shortcuts-card .shortcuts-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .shortcut { display: flex; align-items: center; gap: 6px; font-size: 0.78rem; background: var(--bg); padding: 8px 10px; border-radius: 8px; color: var(--muted); }
+    .shortcut kbd { display: inline-block; background: var(--card); border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 6px; padding: 2px 8px; font-family: monospace; font-size: 0.75rem; color: var(--text); min-width: 28px; text-align: center; }
+    .shortcut span { margin-right: auto; }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <h1>🧘 سكينة</h1>
+      <div class="topbar-actions">
+        <span id="syncStatus" class="sync-status" title="حالة المزامنة">☁️</span>
+        <button id="themeToggle" class="icon-btn">🌙</button>
+      </div>
+    </header>
+
+    <main id="views">
+      <!-- الرئيسية -->
+      <section id="view-home" class="view active">
+        <div class="card greeting">
+          <h2 id="greetingText">مرحباً 👋</h2>
+          <p>كيف تشعر اليوم؟</p>
+        </div>
+        <div class="card">
+          <h3>مزاج اليوم</h3>
+          <div class="mood-selector" id="quickMood">
+            <button class="mood-emoji" data-mood="1">😢</button>
+            <button class="mood-emoji" data-mood="2">😕</button>
+            <button class="mood-emoji" data-mood="3">😐</button>
+            <button class="mood-emoji" data-mood="4">🙂</button>
+            <button class="mood-emoji" data-mood="5">😄</button>
+          </div>
+          <p id="todayMoodLabel" class="muted">لم تسجّل مزاجك بعد</p>
+        </div>
+        <div class="card stats-grid">
+          <div class="stat"><span class="stat-value" id="avgMood">—</span><span class="stat-label">متوسط الأسبوع</span></div>
+          <div class="stat"><span class="stat-value" id="streakDays">0</span><span class="stat-label">أيام متتالية</span></div>
+          <div class="stat"><span class="stat-value" id="meditationCount">0</span><span class="stat-label">جلسات تأمل</span></div>
+        </div>
+        <div class="card journal-card">
+          <h3>✍️ تمرين اليوم</h3>
+          <p id="journalPrompt" class="journal-prompt">...</p>
+          <textarea id="journalInput" rows="3" placeholder="اكتب أفكارك هنا..."></textarea>
+          <button class="btn primary" id="saveJournalBtn">حفظ التدوينة</button>
+          <p id="journalStatus" class="muted"></p>
+        </div>
+        <div class="card">
+          <h3>جلسة سريعة</h3>
+          <button class="btn primary" data-start="quick_3">▶️ استراحة 3 دقائق</button>
+        </div>
+        <div class="card shortcuts-card">
+          <h3>📱 اختصارات لوحة المفاتيح</h3>
+          <div class="shortcuts-grid">
+            <div class="shortcut"><kbd>Space</kbd><span>تشغيل / إيقاف</span></div>
+            <div class="shortcut"><kbd>Esc</kbd><span>إغلاق المشغّل</span></div>
+            <div class="shortcut"><kbd>→</kbd><kbd>←</kbd><span>التنقل</span></div>
+            <div class="shortcut"><kbd>1</kbd>-<kbd>5</kbd><span>مزاج سريع</span></div>
+            <div class="shortcut"><kbd>R</kbd><span>استراحة (3 د)</span></div>
+            <div class="shortcut"><kbd>N</kbd><span>جلسة نوم</span></div>
+            <div class="shortcut"><kbd>M</kbd><span>كتم الصوت</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- تتبع المزاج -->
+      <section id="view-mood" class="view">
+        <div class="card">
+          <h3>سجّل مزاجك</h3>
+          <div class="mood-selector" id="detailMood">
+            <button class="mood-emoji" data-mood="1">😢</button>
+            <button class="mood-emoji" data-mood="2">😕</button>
+            <button class="mood-emoji" data-mood="3">😐</button>
+            <button class="mood-emoji" data-mood="4">🙂</button>
+            <button class="mood-emoji" data-mood="5">😄</button>
+          </div>
+          <label class="field">ملاحظة قصيرة<input type="text" id="moodNote" placeholder="ما الذي شعرت به؟" maxlength="140" /></label>
+          <label class="field">وسوم السياق
+            <div class="tags" id="tagList">
+              <button class="tag" data-tag="عمل">عمل</button>
+              <button class="tag" data-tag="عائلة">عائلة</button>
+              <button class="tag" data-tag="نوم">نوم</button>
+              <button class="tag" data-tag="رياضة">رياضة</button>
+              <button class="tag" data-tag="طعام">طعام</button>
+            </div>
+          </label>
+          <label class="field checkbox"><input type="checkbox" id="exercised" /> مارست الرياضة اليوم</label>
+          <button class="btn primary" id="saveMoodBtn">حفظ</button>
+        </div>
+
+        <div class="card"><h3>التقويم</h3><div id="calendar" class="calendar"></div></div>
+
+        <div class="card">
+          <h3>🔔 تذكير يومي</h3>
+          <label class="field checkbox"><input type="checkbox" id="reminderEnabled" /> تفعيل التذكير</label>
+          <label class="field">وقت التذكير<input type="time" id="reminderTime" value="20:00" /></label>
+          <button class="btn primary" id="testReminderBtn">تجربة الإشعار الآن</button>
+          <p id="reminderStatus" class="muted"></p>
+        </div>
+
+        <div class="card">
+          <h3>📤 تصدير البيانات</h3>
+          <div class="export-row">
+            <button class="btn secondary" id="exportJson">JSON</button>
+            <button class="btn secondary" id="exportCsv">CSV</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>☁️ المزامنة السحابية</h3>
+          <div class="export-row">
+            <button class="btn secondary" id="syncPush">رفع</button>
+            <button class="btn secondary" id="syncPull">سحب</button>
+          </div>
+          <p id="syncMessage" class="muted">غير مُهيّأة — راجع supabase-config.js</p>
+        </div>
+
+        <div class="card">
+          <h3>🔄 مزامنة التفضيلات</h3>
+          <div class="export-row">
+            <button class="btn secondary" id="syncPrefsPush">☁️ رفع التفضيلات</button>
+            <button class="btn secondary" id="syncPrefsPull">⬇️ سحب التفضيلات</button>
+          </div>
+          <button class="btn primary" id="syncPrefsMerge" style="margin-top:10px;">🔄 مزامنة ذكية</button>
+          <p id="syncPrefsStatus" class="muted"></p>
+        </div>
+      </section>
+
+      <!-- التأمل -->
+      <section id="view-meditation" class="view">
+        <h2>مكتبة التأمل</h2>
+
+        <div class="card">
+          <h3>🎚️ Presets جاهزة</h3>
+          <div class="presets-grid" id="presetsGrid"></div>
+          <button class="btn secondary" id="saveCustomPresetBtn" style="margin-top:10px;">💾 حفظ الإعدادات الحالية كـ Preset مخصص</button>
+          <div id="customPresetsList" class="custom-presets-list"></div>
+        </div>
+
+        <div class="card">
+          <h3>📋 قائمة التشغيل</h3>
+          <div id="playlistControls" class="playlist-controls">
+            <button class="btn secondary" id="playlistAddBtn">➕ إضافة جلسات</button>
+            <button class="btn secondary" id="playlistClearBtn">🗑️ مسح</button>
+            <button class="btn primary" id="playlistPlayBtn" disabled>▶️ تشغيل</button>
+          </div>
+          <div id="playlistQueue" class="playlist-queue">
+            <p class="muted">لا توجد جلسات — أضف جلسات من الأسفل</p>
+          </div>
+          <div id="playlistProgress" class="playlist-progress hidden">
+            <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+            <div class="playlist-now-playing">
+              <span id="nowPlayingTitle">—</span>
+              <div class="playlist-now-controls">
+                <button id="playlistPrev" title="السابق">⏮️</button>
+                <button id="playlistPause" title="إيقاف مؤقت">⏸️</button>
+                <button id="playlistNext" title="التالي">⏭️</button>
+                <button id="playlistStop" title="إنهاء">⏹️</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>🎵 ترددات Solfeggio</h3>
+          <p class="muted">اضغط على أي تردد لتشغيله — و⭐ لحفظه</p>
+          <div class="freq-grid" id="freqGrid"></div>
+          <div class="custom-freq-row">
+            <input type="number" id="customFreqInput" placeholder="تردد مخصص (Hz)" min="20" max="2000" />
+            <button class="btn primary" id="playCustomFreqBtn">▶️ تشغيل</button>
+          </div>
+        </div>
+
+        <div class="card" id="favoritesCard">
+          <h3>⭐ تردداتك المفضلة</h3>
+          <div id="favoritesList" class="favorites-list">
+            <p class="muted">لم تضف أي تردد للمفضلة بعد</p>
+          </div>
+        </div>
+
+        <h2 style="margin-top: 20px;">جلسات كاملة</h2>
+        <div id="meditationList" class="session-list"></div>
+      </section>
+
+      <!-- الرؤى -->
+      <section id="view-insights" class="view">
+        <h2>الرؤى</h2>
+        <div class="card"><h3>مزاج آخر 7 أيام</h3><canvas id="moodChart" height="180"></canvas></div>
+        <div class="card"><h3>ملاحظات ذكية</h3><ul id="insightsList"></ul></div>
+      </section>
+    </main>
+
+    <nav class="bottom-nav">
+      <button class="nav-btn active" data-view="home">🏠<span>الرئيسية</span></button>
+      <button class="nav-btn" data-view="mood">📊<span>المزاج</span></button>
+      <button class="nav-btn" data-view="meditation">🧘<span>التأمل</span></button>
+      <button class="nav-btn" data-view="insights">📈<span>الرؤى</span></button>
+    </nav>
+  </div>
+
+  <!-- مشغّل التأمل -->
+  <div id="playerModal" class="modal hidden">
+    <div class="modal-content player">
+      <button id="closePlayer" class="icon-btn close">✕</button>
+      <div class="breathing-circle" id="breathingCircle"></div>
+      <h3 id="playerTitle">جلسة تأمل</h3>
+      <p id="playerTimer" class="timer">03:00</p>
+      <p id="playerPhase" class="phase">تنفس...</p>
+
+      <div class="vu-meter-container">
+        <canvas id="vuMeter" height="80"></canvas>
+        <div class="vu-style-toggle">
+          <button class="vu-style-btn active" data-style="waveform">〰️ موجة</button>
+          <button class="vu-style-btn" data-style="bars">📊 أعمدة</button>
+        </div>
+        <div class="vu-theme-toggle" id="vuThemeToggle">
+          <button class="vu-theme-btn active" data-theme="default">افتراضي</button>
+          <button class="vu-theme-btn" data-theme="neon">نيون</button>
+          <button class="vu-theme-btn" data-theme="classic">كلاسيك</button>
+          <button class="vu-theme-btn" data-theme="nature">طبيعة</button>
+          <button class="vu-theme-btn" data-theme="ocean">محيط</button>
+          <button class="vu-theme-btn" data-theme="sunset">غروب</button>
+        </div>
+      </div>
+
+      <div class="audio-controls">
+        <div class="slider-row"><label>🔊 الصوت العام</label><input type="range" id="volMaster" min="0" max="1" step="0.01" value="0.8" /><span id="volMasterVal">80%</span></div>
+        <div class="slider-row"><label>🎵 النغمات</label><input type="range" id="volTone" min="0" max="1" step="0.01" value="0.7" /><span id="volToneVal">70%</span></div>
+        <div class="slider-row"><label>🌿 الطبيعة</label><input type="range" id="volAmbient" min="0" max="1" step="0.01" value="0.6" /><span id="volAmbientVal">60%</span></div>
+      </div>
+
+      <div class="sleep-timer">
+        <label>⏰ إيقاف تلقائي بعد:</label>
+        <div class="sleep-timer-buttons">
+          <button class="sleep-btn active" data-min="0">إيقاف</button>
+          <button class="sleep-btn" data-min="5">5 د</button>
+          <button class="sleep-btn" data-min="10">10 د</button>
+          <button class="sleep-btn" data-min="15">15 د</button>
+          <button class="sleep-btn" data-min="30">30 د</button>
+        </div>
+        <p id="sleepTimerStatus" class="muted"></p>
+      </div>
+
+      <div class="player-actions">
+        <button id="recordBtn" class="btn secondary">🎼 حفظ الجلسة كملف صوتي</button>
+        <button id="finishPlayer" class="btn primary">إنهاء الجلسة</button>
+      </div>
+      <p id="recordStatus" class="muted"></p>
+    </div>
+  </div>
+
+  <script src="supabase-config.js"></script>
+  <script src="audio-engine.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

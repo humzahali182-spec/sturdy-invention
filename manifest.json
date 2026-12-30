@@ -1,0 +1,21 @@
+{
+  "name": "سكينة — تتبع المزاج والتأمل",
+  "short_name": "سكينة",
+  "description": "تطبيق صحة نفسية لتتبع المزاج وممارسة التأمل",
+  "start_url": "/index.html",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f5f7fa",
+  "theme_color": "#6366f1",
+  "lang": "ar",
+  "dir": "rtl",
+  "icons": [
+    { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ],
+  "shortcuts": [
+    { "name": "سجّل مزاجك", "url": "/index.html#mood", "icons": [{ "src": "assets/icon-192.png", "sizes": "192x192" }] },
+    { "name": "تأمل سريع", "url": "/index.html#meditation", "icons": [{ "src": "assets/icon-192.png", "sizes": "192x192" }] }
+  ]
+}
